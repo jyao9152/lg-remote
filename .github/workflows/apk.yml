@@ -7,7 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.11'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -16,16 +16,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 cmake libffi-dev libssl-dev automake autopoint gettext
-          pip install buildozer setuptools cython==0.29.34
-      - name: Accepter la licence Android
-        run: grep -q accept_sdk_license buildozer.spec || sed -i '/^\[app\]/a android.accept_sdk_license = True' buildozer.spec
+          pip install buildozer==1.5.0 setuptools cython==0.29.34
+      - name: Fixer les versions
+        run: |
+          sed -i '/^p4a.branch\|^android.ndk\|^android.api\|^android.accept_sdk_license/d' buildozer.spec
+          sed -i '/^\[app\]/a p4a.branch = v2024.01.21\nandroid.ndk = 25b\nandroid.api = 33\nandroid.accept_sdk_license = True' buildozer.spec
       - name: Préparer le SDK Android
         run: |
-          buildozer -v android debug || true
+          buildozer android debug || true
           SDK="$HOME/.buildozer/android/platform/android-sdk"
           yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "build-tools;34.0.0"
       - name: Compiler l'APK
-        run: buildozer -v android debug
+        run: |
+          set -o pipefail
+          buildozer -v android debug 2>&1 | tee build.log
+      - name: Montrer les erreurs
+        if: failure()
+        run: grep -n -i -A3 -E "error:|Traceback|FAILED|Exception" build.log | tail -n 60
       - uses: actions/upload-artifact@v4
         with:
           name: LGRemote-apk
