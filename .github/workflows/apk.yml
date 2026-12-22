@@ -19,6 +19,11 @@ jobs:
           pip install buildozer setuptools cython==0.29.34
       - name: Accepter la licence Android
         run: grep -q accept_sdk_license buildozer.spec || sed -i '/^\[app\]/a android.accept_sdk_license = True' buildozer.spec
+      - name: Préparer le SDK Android
+        run: |
+          buildozer -v android debug || true
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "build-tools;34.0.0"
       - name: Compiler l'APK
         run: buildozer -v android debug
       - uses: actions/upload-artifact@v4
